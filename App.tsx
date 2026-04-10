@@ -8,6 +8,7 @@ import { waitForAll } from 'jotai/utils'
 import { ReactElement, ReactNode, Suspense, useEffect } from 'react'
 import { LogBox } from 'react-native'
 import 'react-native-gesture-handler'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import SystemNavigationBar from 'react-native-system-navigation-bar'
 import { useDeviceContext } from 'twrnc'
@@ -51,24 +52,26 @@ export default function App() {
   }, [])
 
   return (
-    <ActionSheetProvider>
-      <Provider unstable_createStore={() => store}>
-        <SafeAreaProvider>
-          <QueryClientProvider client={queryClient}>
-            <Suspense>
-              <AsyncStoragePersist>
-                <AppInitializer>
-                  <Navigation />
-                  <StatusBar />
-                  <GlobalImageViewer />
-                  <StyledToast />
-                </AppInitializer>
-              </AsyncStoragePersist>
-            </Suspense>
-          </QueryClientProvider>
-        </SafeAreaProvider>
-      </Provider>
-    </ActionSheetProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ActionSheetProvider>
+        <Provider unstable_createStore={() => store}>
+          <SafeAreaProvider>
+            <QueryClientProvider client={queryClient}>
+              <Suspense>
+                <AsyncStoragePersist>
+                  <AppInitializer>
+                    <Navigation />
+                    <StatusBar />
+                    <GlobalImageViewer />
+                    <StyledToast />
+                  </AppInitializer>
+                </AsyncStoragePersist>
+              </Suspense>
+            </QueryClientProvider>
+          </SafeAreaProvider>
+        </Provider>
+      </ActionSheetProvider>
+    </GestureHandlerRootView>
   )
 }
 

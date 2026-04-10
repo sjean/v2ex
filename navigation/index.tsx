@@ -15,9 +15,10 @@ import {
 } from '@react-navigation/native-stack'
 import * as SplashScreen from 'expo-splash-screen'
 import { useAtomValue } from 'jotai'
-import { ReactNode, useMemo, useState } from 'react'
+import { ReactNode, useCallback, useMemo, useState } from 'react'
 import { Platform, View } from 'react-native'
 
+import GlobalSwipeBack from '@/components/GlobalSwipeBack'
 import { colorSchemeAtom } from '@/jotai/themeAtom'
 import { uiAtom } from '@/jotai/uiAtom'
 import BlackListScreen from '@/screens/BlackListScreen'
@@ -62,6 +63,10 @@ import { navigationRef } from './navigationRef'
 export default function Navigation() {
   const colorScheme = useAtomValue(colorSchemeAtom)
   const { colors } = useAtomValue(uiAtom)
+  const [currentRouteName, setCurrentRouteName] = useState<
+    keyof RootStackParamList | undefined
+  >()
+  const [canGoBack, setCanGoBack] = useState(false)
 
   const theme = useMemo(() => {
     const themeColors = {
@@ -92,6 +97,15 @@ export default function Navigation() {
   const [readyAndroid, setReadyAndroid] = useState(false)
   useNavigationBar(readyAndroid)
 
+  const syncNavigationState = useCallback(() => {
+    if (!navigationRef.isReady()) {
+      return
+    }
+
+    setCurrentRouteName(navigationRef.getCurrentRoute()?.name)
+    setCanGoBack(navigationRef.canGoBack())
+  }, [])
+
   return (
     <TabletLayout theme={theme}>
       <NavigationContainer
@@ -99,6 +113,7 @@ export default function Navigation() {
         linking={linking}
         theme={theme}
         onReady={async () => {
+          syncNavigationState()
           await sleep(300)
           await SplashScreen.hideAsync()
 
@@ -106,8 +121,11 @@ export default function Navigation() {
             setReadyAndroid(true)
           }
         }}
+        onStateChange={syncNavigationState}
       >
-        <StackNavigator />
+        <GlobalSwipeBack canGoBack={canGoBack} routeName={currentRouteName}>
+          <StackNavigator />
+        </GlobalSwipeBack>
       </NavigationContainer>
     </TabletLayout>
   )
