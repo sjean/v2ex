@@ -1,13 +1,15 @@
 import { useAtomValue } from 'jotai'
 import { pick } from 'lodash-es'
-import { Fragment, useMemo, useRef } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  KeyboardAvoidingView,
+  Keyboard,
+  KeyboardEvent,
   Platform,
   Pressable,
   TextInput,
   View,
 } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 
 import { uiAtom } from '@/jotai/uiAtom'
@@ -58,6 +60,40 @@ const ReplyBox = ({
   const update = useUpdate()
 
   const { username, isAppend, topicId } = replyInfo
+  const safeAreaInsets = useSafeAreaInsets()
+  const [keyboardHeight, setKeyboardHeight] = useState(0)
+
+  useEffect(() => {
+    function updateKeyboardHeight(height: number) {
+      if (Platform.OS === 'ios') {
+        setKeyboardHeight(Math.max(0, height - safeAreaInsets.bottom))
+      } else {
+        setKeyboardHeight(height)
+      }
+    }
+
+    function handleKeyboardShow(event: KeyboardEvent) {
+      updateKeyboardHeight(event.endCoordinates.height)
+    }
+
+    function handleKeyboardHide() {
+      setKeyboardHeight(0)
+    }
+
+    const showSubscription = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      handleKeyboardShow
+    )
+    const hideSubscription = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      handleKeyboardHide
+    )
+
+    return () => {
+      showSubscription.remove()
+      hideSubscription.remove()
+    }
+  }, [safeAreaInsets.bottom])
 
   function initContent() {
     if (cacheContent.topicId !== topicId) {
@@ -119,7 +155,7 @@ const ReplyBox = ({
   const selectionRef = useRef<{
     start: number
     end: number
-  }>()
+  } | null>(null)
 
   const { colors, fontSize } = useAtomValue(uiAtom)
 
@@ -127,12 +163,20 @@ const ReplyBox = ({
     <Fragment>
       <Pressable
         style={tw`bg-[${colors.foreground}] bg-opacity-10 absolute inset-0 z-20`}
-        onPress={onCancel}
+        onPress={() => {
+          if (keyboardHeight > 0) {
+            Keyboard.dismiss()
+            return
+          }
+
+          onCancel?.()
+        }}
       />
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={tw`z-30`}
+      <View
+        style={tw.style(`absolute inset-x-0 z-30`, {
+          bottom: keyboardHeight,
+        })}
       >
         <View
           style={tw`px-4 bg-[${colors.base100}] flex-row items-center rounded-t-[32px] overflow-hidden`}
@@ -195,10 +239,15 @@ const ReplyBox = ({
             }}
             selectionColor={colors.primary}
             autoCapitalize="none"
+            keyboardAppearance={Platform.OS === 'ios' ? 'default' : undefined}
           />
         </View>
 
-        <View style={tw`py-2 px-4 flex-row bg-[${colors.base100}]`}>
+        <View
+          style={tw.style(`py-2 px-4 flex-row bg-[${colors.base100}]`, {
+            paddingBottom: Math.max(safeAreaInsets.bottom, 12),
+          })}
+        >
           <View style={tw`flex-row gap-2 mr-auto`}>
             <StyledButton
               shape="rounded"
@@ -207,7 +256,7 @@ const ReplyBox = ({
               onPress={() => {
                 const replacedText = convertSelectedTextToBase64(
                   getContent(),
-                  selectionRef.current
+                  selectionRef.current || undefined
                 )
 
                 if (replacedText) {
@@ -271,7 +320,7 @@ const ReplyBox = ({
             {isPending ? '发送中' : '发送'}
           </StyledButton>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Fragment>
   )
 }
